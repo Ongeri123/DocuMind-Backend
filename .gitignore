@@ -1,0 +1,14 @@
+# Environment variables - NEVER commit these
+.env
+
+# Virtual environment - too large, not needed
+venv/
+
+# Python cache files
+__pycache__/
+*.pyc
+*.pyo
+
+# OS files
+.DS_Store
+*.swp
