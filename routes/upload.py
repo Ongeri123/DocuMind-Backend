@@ -5,6 +5,8 @@ from dotenv import load_dotenv
 import hashlib
 import uuid
 import os
+from utils.chunker import chunk_text
+from utils.embedder import embed_chunks
 
 load_dotenv()
 
@@ -17,7 +19,7 @@ supabase = create_client(
 
 @upload_bp.route('/upload', methods=['POST'])
 def upload_document():
-    # 1 — validate file exists
+    
     if 'file' not in request.files:
         return jsonify({'error': 'No file provided'}), 400
 
@@ -67,9 +69,33 @@ def upload_document():
         'file_path': file_path,
         'doc_hash': doc_hash,
         'status': 'extracted'
-    }).execute()
+}).execute()
 
     document_id = doc.data[0]['id']
+
+    # 5b — chunk the text and embed each chunk
+    print("Starting chunking...")
+    chunks = chunk_text(text)
+    print(f"Text split into {len(chunks)} chunks")
+
+    print("Starting embedding...")
+    embeddings = embed_chunks(chunks)
+    print(f"Generated {len(embeddings)} embeddings")
+
+    # 5c — store chunks + embeddings in pgvector
+    print("Starting chunk storage...")
+    for i, (chunk, embedding) in enumerate(zip(chunks, embeddings)):
+        print(f"Inserting chunk {i}...")
+        supabase.table('document_chunks').insert({
+            'document_id': document_id,
+            'user_id': user_id,
+            'content': chunk,
+            'embedding': embedding,
+            'chunk_index': i
+        }).execute()
+        print(f"Chunk {i} inserted")
+
+    print("All chunks stored in pgvector")
 
     return jsonify({
         'message': 'Document uploaded and text extracted',
