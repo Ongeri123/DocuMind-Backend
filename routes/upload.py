@@ -7,6 +7,7 @@ import uuid
 import os
 from utils.chunker import chunk_text
 from utils.embedder import embed_chunks
+from utils.auth import require_auth
 
 load_dotenv()
 
@@ -18,19 +19,24 @@ supabase = create_client(
 )
 
 @upload_bp.route('/upload', methods=['POST'])
+@require_auth
 def upload_document():
     
     if 'file' not in request.files:
         return jsonify({'error': 'No file provided'}), 400
 
     file = request.files['file']
-    user_id = request.headers.get('X-User-Id')
+    user_id = request.user_id 
 
     if not user_id:
         return jsonify({'error': 'Missing user id'}), 401
 
     # 2 — read file bytes
     file_bytes = file.read()
+    
+    # check file size
+    if len(file_bytes) > 25 * 1024 * 1024:
+        return jsonify({'error': 'File too large. Maximum size is 25MB.'}), 413
 
     # 3 — check for duplicates via hash
     doc_hash = hashlib.md5(file_bytes).hexdigest()
@@ -102,3 +108,33 @@ def upload_document():
         'document_id': document_id,
         'text_length': len(text)
     }), 201
+@upload_bp.route('/documents', methods=['GET'])
+@require_auth
+def get_documents():
+    user_id = request.user_id
+    if not user_id:
+        return jsonify({'error': 'Missing user id'}), 401
+
+    docs = supabase.table('documents') \
+        .select('*') \
+        .eq('user_id', user_id) \
+        .order('created_at', desc=True) \
+        .execute()
+
+    return jsonify({'documents': docs.data}), 200
+
+
+@upload_bp.route('/documents/<document_id>/star', methods=['PATCH'])
+@require_auth
+def toggle_star(document_id):
+    user_id = request.user_id
+    data = request.get_json()
+    starred = data.get('starred', False)
+
+    supabase.table('documents') \
+        .update({'starred': starred}) \
+        .eq('id', document_id) \
+        .eq('user_id', user_id) \
+        .execute()
+
+    return jsonify({'starred': starred}), 200
