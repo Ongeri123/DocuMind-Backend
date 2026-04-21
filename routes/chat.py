@@ -2,6 +2,7 @@ from flask import Blueprint, request, jsonify, Response
 from supabase import create_client
 from utils.embedder import embed_chunks
 from utils.chat import stream_chat_with_context
+from utils.auth import require_auth
 from dotenv import load_dotenv
 import os
 import json
@@ -16,14 +17,28 @@ supabase = create_client(
 )
 
 @chat_bp.route('/sessions', methods=['POST'])
+@require_auth
 def create_session():
     data = request.get_json()
     document_id = data.get('document_id')
-    user_id = request.headers.get('X-User-Id')
+    user_id = request.user_id
 
     if not document_id or not user_id:
         return jsonify({'error': 'Missing document_id or user_id'}), 400
-
+    # check if session already exists for this document
+    existing = supabase.table('chat_sessions') \
+    .select('id') \
+    .eq('user_id', user_id) \
+    .eq('document_id', document_id) \
+    .limit(1) \
+    .execute()
+    
+    if existing.data:
+        #reuse existing session
+        return jsonify({
+            'session_id': existing.data[0]['id']
+        }), 200
+    # if doesnt exist create new one
     session = supabase.table('chat_sessions').insert({
         'user_id': user_id,
         'document_id': document_id
@@ -35,6 +50,7 @@ def create_session():
 
 
 @chat_bp.route('/sessions/<session_id>/messages', methods=['GET'])
+@require_auth
 def get_messages(session_id):
     messages = supabase.table('messages') \
         .select('*') \
@@ -46,13 +62,14 @@ def get_messages(session_id):
 
 
 @chat_bp.route('/chat', methods=['POST'])
+@require_auth
 def chat():
     data = request.get_json()
 
     question = data.get('question')
     document_id = data.get('document_id')
     session_id = data.get('session_id')
-    user_id = request.headers.get('X-User-Id')
+    user_id = request.user_id
 
     if not question or not document_id or not user_id:
         return jsonify({'error': 'Missing question, document_id or user_id'}), 400
@@ -110,3 +127,17 @@ def chat():
             'X-Accel-Buffering': 'no'
         }
     )
+@chat_bp.route('/sessions/all', methods=['GET'])
+@require_auth
+def get_all_sessions():
+    user_id = request.user_id
+    if not user_id:
+        return jsonify({'error': 'Missing user id'}), 401
+
+    sessions = supabase.table('chat_sessions') \
+        .select('*, documents(filename)') \
+        .eq('user_id', user_id) \
+        .order('created_at', desc=True) \
+        .execute()
+
+    return jsonify({'sessions': sessions.data}), 200
