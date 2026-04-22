@@ -141,3 +141,33 @@ def get_all_sessions():
         .execute()
 
     return jsonify({'sessions': sessions.data}), 200
+
+@chat_bp.route('/sessions/<session_id>', methods=['DELETE'])
+@require_auth
+def delete_session(session_id):
+    user_id = request.user_id
+
+    # confirm session belongs to this user
+    session = supabase.table('chat_sessions') \
+        .select('id') \
+        .eq('id', session_id) \
+        .eq('user_id', user_id) \
+        .execute()
+
+    if not session.data:
+        return jsonify({'error': 'Session not found'}), 404
+
+    # 1 — delete messages first
+    supabase.table('messages') \
+        .delete() \
+        .eq('session_id', session_id) \
+        .execute()
+
+    # 2 — delete session
+    supabase.table('chat_sessions') \
+        .delete() \
+        .eq('id', session_id) \
+        .eq('user_id', user_id) \
+        .execute()
+
+    return jsonify({'message': 'Session deleted'}), 200
