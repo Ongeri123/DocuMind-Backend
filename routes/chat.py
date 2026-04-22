@@ -3,6 +3,7 @@ from supabase import create_client
 from utils.embedder import embed_chunks
 from utils.chat import stream_chat_with_context
 from utils.auth import require_auth
+from utils.pii import mask_pii
 from dotenv import load_dotenv
 import os
 import json
@@ -96,7 +97,7 @@ def chat():
     if not result.data:
         return jsonify({'answer': 'No relevant content found in this document.'}), 200
 
-    context_chunks = [row['content'] for row in result.data]
+    context_chunks = [mask_pii(row['content']) for row in result.data]
 
     # stream and save assistant answer
     def generate():

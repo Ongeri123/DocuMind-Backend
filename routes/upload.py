@@ -8,6 +8,7 @@ import os
 from utils.chunker import chunk_text
 from utils.embedder import embed_chunks
 from utils.auth import require_auth
+from utils.pii import mask_pii, detect_pii
 
 load_dotenv()
 
@@ -68,6 +69,9 @@ def upload_document():
     if not text:
         return jsonify({'error': 'Could not extract text from document'}), 422
 
+    # detect PII in the document and warn the user
+    pii_found = detect_pii(text)
+
     # 6 — save document record to DB
     doc = supabase.table('documents').insert({
         'user_id': user_id,
@@ -106,7 +110,9 @@ def upload_document():
     return jsonify({
         'message': 'Document uploaded and text extracted',
         'document_id': document_id,
-        'text_length': len(text)
+        'text_length': len(text),
+        'chunks': len(chunks),
+        'pii_detected': pii_found 
     }), 201
 @upload_bp.route('/documents', methods=['GET'])
 @require_auth
