@@ -138,3 +138,55 @@ def toggle_star(document_id):
         .execute()
 
     return jsonify({'starred': starred}), 200
+
+@upload_bp.route('/documents/<document_id>', methods=['DELETE'])
+@require_auth
+def delete_document(document_id):
+    user_id = request.user_id
+
+    # confirm document belongs to this user
+    doc = supabase.table('documents') \
+        .select('file_path') \
+        .eq('id', document_id) \
+        .eq('user_id', user_id) \
+        .execute()
+
+    if not doc.data:
+        return jsonify({'error': 'Document not found'}), 404
+
+    file_path = doc.data[0]['file_path']
+
+    # 1 — delete chunks
+    supabase.table('document_chunks') \
+        .delete() \
+        .eq('document_id', document_id) \
+        .execute()
+
+    # 2 — delete messages first then sessions
+    sessions = supabase.table('chat_sessions') \
+        .select('id') \
+        .eq('document_id', document_id) \
+        .execute()
+
+    for session in sessions.data:
+        supabase.table('messages') \
+            .delete() \
+            .eq('session_id', session['id']) \
+            .execute()
+
+    supabase.table('chat_sessions') \
+        .delete() \
+        .eq('document_id', document_id) \
+        .execute()
+
+    # 3 — delete file from storage
+    supabase.storage.from_('documents').remove([file_path])
+
+    # 4 — delete document record
+    supabase.table('documents') \
+        .delete() \
+        .eq('id', document_id) \
+        .eq('user_id', user_id) \
+        .execute()
+
+    return jsonify({'message': 'Document deleted'}), 200
