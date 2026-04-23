@@ -6,7 +6,7 @@ from routes.chat import chat_bp
 app = Flask(__name__)
 CORS(app, origins=[
     "http://localhost:5173",
-    "https://docu-mind-frontend-mu.vercel.app/"  # add after Vercel deploy
+    "https://docu-mind-frontend-mu.vercel.app"  # add after Vercel deploy
 ])
 
 app.register_blueprint(upload_bp, url_prefix='/api')
