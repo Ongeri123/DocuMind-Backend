@@ -12,9 +12,12 @@ def extract_text(file_bytes: bytes) -> str:
 
         # fallback to OCR if page returns less than 50 chars
         if len(text) < 50:
-            pix = page.get_pixmap(dpi=200)
-            img = Image.open(io.BytesIO(pix.tobytes('png')))
-            text = pytesseract.image_to_string(img)
+            try:
+                pix = page.get_pixmap(dpi=200)
+                img = Image.open(io.BytesIO(pix.tobytes('png')))
+                text = pytesseract.image_to_string(img)
+            except Exception:
+                pass
 
         full_text += text + '\n'
 
