@@ -1,4 +1,4 @@
-from flask import Flask
+from flask import Flask, request, jsonify
 from flask_cors import CORS
 from routes.upload import upload_bp
 from routes.chat import chat_bp
@@ -6,10 +6,20 @@ from routes.chat import chat_bp
 app = Flask(__name__)
 CORS(app,
     origins=["http://localhost:5173", "https://docu-mind-frontend-mu.vercel.app"],
-    methods=["GET", "POST", "DELETE", "OPTIONS"],
+    methods=["GET", "POST", "DELETE", "PATCH", "OPTIONS"],
     allow_headers=["Content-Type", "Authorization"],
     supports_credentials=True
 )
+
+@app.before_request
+def handle_preflight():
+    if request.method == 'OPTIONS':
+        res = jsonify({})
+        res.headers['Access-Control-Allow-Origin'] = request.headers.get('Origin', '*')
+        res.headers['Access-Control-Allow-Methods'] = 'GET, POST, DELETE, PATCH, OPTIONS'
+        res.headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization'
+        res.headers['Access-Control-Allow-Credentials'] = 'true'
+        return res, 200
 
 app.register_blueprint(upload_bp)
 app.register_blueprint(chat_bp)

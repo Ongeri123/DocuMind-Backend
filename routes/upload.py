@@ -19,7 +19,7 @@ supabase = create_client(
     os.getenv('SUPABASE_SERVICE_KEY')
 )
 
-@upload_bp.route('/upload', methods=['POST', 'OPTIONS'])
+@upload_bp.route('/upload', methods=['POST'])
 @require_auth
 def upload_document():
     
