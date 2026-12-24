@@ -1,4 +1,3 @@
-
 from groq import Groq
 from dotenv import load_dotenv
 import os
@@ -8,14 +7,36 @@ load_dotenv()
 
 client = Groq(api_key=os.getenv('GROQ_API_KEY'))
 
-def stream_chat_with_context(question: str, context_chunks: list[str]):
-    """
-    Instead of returning a full answer, this function is a generator.
-    It yields one SSE-formatted token at a time as Groq generates it.
+MODEL_FALLBACKS = [
+    os.getenv('GROQ_MODEL', 'openai/gpt-oss-120b'),
+    'openai/gpt-oss-20b',
+    'qwen/qwen3.8-27b',
+    'llama-3.3-70b-versatile',
+    'llama-3.1-8b-instant',
+    'llama3-8b-8192',
+]
 
-    SSE format requires each message to start with 'data: ' and end with
-    two newlines '\n\n' — this is the protocol the browser understands.
-    """
+_active_model = None
+
+def get_working_model():
+    for model in MODEL_FALLBACKS:
+        try:
+            client.chat.completions.create(
+                model=model,
+                messages=[{"role": "user", "content": "hi"}],
+                max_tokens=1
+            )
+            return model
+        except Exception:
+            continue
+    raise Exception('No available Groq model found')
+
+
+def stream_chat_with_context(question: str, context_chunks: list[str]):
+    global _active_model
+    if _active_model is None:
+        _active_model = get_working_model()
+
     context = "\n\n".join(context_chunks)
 
     system_prompt = """You are DocuMind, a precise document intelligence assistant.
@@ -28,25 +49,20 @@ Rules:
 - Be direct and specific. No filler.
 """
 
-    # stream=True tells Groq to yield tokens one by one
     stream = client.chat.completions.create(
-        model="openai/gpt-oss-120b",
+        model=_active_model,
         messages=[
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": f"Context:\n{context}\n\nQuestion: {question}"}
         ],
         temperature=0.2,
         max_tokens=1024,
-        stream=True  # ← this is the key change
+        stream=True
     )
 
-    # loop through each chunk as Groq generates it
     for chunk in stream:
         token = chunk.choices[0].delta.content
-
         if token is not None:
-            # format as SSE — 'data: {"token": "word"}\n\n'
             yield f"data: {json.dumps({'token': token})}\n\n"
 
-    # signal to the client that streaming is done
     yield "data: [DONE]\n\n"
