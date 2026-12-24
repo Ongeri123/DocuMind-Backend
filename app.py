@@ -9,8 +9,8 @@ CORS(app, origins=[
     "https://docu-mind-frontend-mu.vercel.app"  # add after Vercel deploy
 ])
 
-app.register_blueprint(upload_bp, url_prefix='/api')
-app.register_blueprint(chat_bp, url_prefix='/api')
+app.register_blueprint(upload_bp)
+app.register_blueprint(chat_bp)
 
 if __name__ == '__main__':
     app.run(debug=True, port=5000)

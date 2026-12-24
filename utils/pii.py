@@ -5,8 +5,8 @@ PII_PATTERNS = [
     # Email addresses
     (r'[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}', '[EMAIL]'),
 
-    # Phone numbers — handles +254, 07xx, (xxx) xxx-xxxx formats
-    (r'(\+?[\d\s\-\(\)]{10,15})', '[PHONE]'),
+    # Phone numbers — must start with +, 07, 01, or area code pattern
+    (r'(\+\d{1,3}[\s\-]?\d{6,12}|\b0[17]\d{8}\b|\(\d{3}\)[\s\-]?\d{3}[\s\-]?\d{4})', '[PHONE]'),
 
     # Kenyan National ID — 8 digit number
     (r'\b\d{8}\b', '[ID_NUMBER]'),

@@ -84,18 +84,11 @@ def upload_document():
     document_id = doc.data[0]['id']
 
     # 5b — chunk the text and embed each chunk
-    print("Starting chunking...")
     chunks = chunk_text(text)
-    print(f"Text split into {len(chunks)} chunks")
-
-    print("Starting embedding...")
     embeddings = embed_chunks(chunks)
-    print(f"Generated {len(embeddings)} embeddings")
 
     # 5c — store chunks + embeddings in pgvector
-    print("Starting chunk storage...")
     for i, (chunk, embedding) in enumerate(zip(chunks, embeddings)):
-        print(f"Inserting chunk {i}...")
         supabase.table('document_chunks').insert({
             'document_id': document_id,
             'user_id': user_id,
@@ -103,9 +96,6 @@ def upload_document():
             'embedding': embedding,
             'chunk_index': i
         }).execute()
-        print(f"Chunk {i} inserted")
-
-    print("All chunks stored in pgvector")
 
     return jsonify({
         'message': 'Document uploaded and text extracted',

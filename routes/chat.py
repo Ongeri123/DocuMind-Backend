@@ -172,3 +172,69 @@ def delete_session(session_id):
         .execute()
 
     return jsonify({'message': 'Session deleted'}), 200
+@chat_bp.route('/documents/<document_id>/export', methods=['POST'])
+@require_auth
+def export_document(document_id):
+    data = request.get_json()
+    export_type = data.get('type', 'masked')
+    session_id = data.get('session_id')
+    user_id = request.user_id
+
+    # get all chunks ordered by index
+    chunks = supabase.table('document_chunks') \
+        .select('content, chunk_index') \
+        .eq('document_id', document_id) \
+        .eq('user_id', user_id) \
+        .order('chunk_index') \
+        .execute()
+
+    if not chunks.data:
+        return jsonify({'error': 'Document not found'}), 404
+
+    full_text = '\n\n'.join([c['content'] for c in chunks.data])
+
+    if export_type == 'full':
+        content = full_text
+
+    elif export_type == 'masked':
+        from utils.pii import mask_pii
+        content = mask_pii(full_text)
+
+    elif export_type == 'summary':
+        messages = supabase.table('messages') \
+            .select('role, content') \
+            .eq('session_id', session_id) \
+            .order('created_at') \
+            .execute()
+
+        if not messages.data:
+            return jsonify({'error': 'No chat history found'}), 404
+
+        content = "CHAT SUMMARY\n" + "="*50 + "\n\n"
+        for msg in messages.data:
+            prefix = "Q: " if msg['role'] == 'user' else "A: "
+            content += prefix + msg['content'] + "\n\n"
+
+    elif export_type == 'insights':
+        from groq import Groq
+        import os
+
+        client = Groq(api_key=os.getenv('GROQ_API_KEY'))
+        response = client.chat.completions.create(
+            model="llama-3.3-70b-versatile",
+            messages=[
+                {"role": "system", "content": "Extract 5-10 key insights from this document as bullet points. Be specific and factual. No preamble."},
+                {"role": "user", "content": full_text[:8000]}
+            ],
+            temperature=0.2,
+            max_tokens=1000
+        )
+        content = "KEY INSIGHTS\n" + "="*50 + "\n\n" + response.choices[0].message.content
+
+    else:
+        return jsonify({'error': 'Invalid export type'}), 400
+
+    return jsonify({
+        'content': content,
+        'type': export_type
+    }), 200
