@@ -30,7 +30,7 @@ Rules:
 
     # stream=True tells Groq to yield tokens one by one
     stream = client.chat.completions.create(
-        model="llama3-70b-8192",
+        model="openai/gpt-oss-120b",
         messages=[
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": f"Context:\n{context}\n\nQuestion: {question}"}
