@@ -65,6 +65,7 @@ def upload_document():
 
     # 5 — extract text
     text = extract_text(file_bytes)
+    file_bytes = None  # free memory after extraction
 
     if not text:
         return jsonify({'error': 'Could not extract text from document'}), 422
@@ -85,17 +86,20 @@ def upload_document():
 
     # 5b — chunk the text and embed each chunk
     chunks = chunk_text(text)
-    embeddings = embed_chunks(chunks)
 
-    # 5c — store chunks + embeddings in pgvector
-    for i, (chunk, embedding) in enumerate(zip(chunks, embeddings)):
-        supabase.table('document_chunks').insert({
-            'document_id': document_id,
-            'user_id': user_id,
-            'content': chunk,
-            'embedding': embedding,
-            'chunk_index': i
-        }).execute()
+    # process in batches to avoid memory spikes
+    BATCH_SIZE = 5
+    for batch_start in range(0, len(chunks), BATCH_SIZE):
+        batch = chunks[batch_start:batch_start + BATCH_SIZE]
+        embeddings = embed_chunks(batch)
+        for i, (chunk, embedding) in enumerate(zip(batch, embeddings)):
+            supabase.table('document_chunks').insert({
+                'document_id': document_id,
+                'user_id': user_id,
+                'content': chunk,
+                'embedding': embedding,
+                'chunk_index': batch_start + i
+            }).execute()
 
     return jsonify({
         'message': 'Document uploaded and text extracted',
